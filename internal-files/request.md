@@ -23,8 +23,8 @@ Every new Shopify order auto-pushed to Google Sheets + Telegram alert.
 - **F4:** Retry transient failures with event deduplication.
 
 ## Budget the request would carry
-- Proposed: ₹4,500
-- Same amount in paise for `POST /requests`: 450000
+- Proposed: ₹25,500
+- Same amount in paise for `POST /requests`: 2550000
 - Currency: INR
 - Flexible: no, until a client negotiates
 - Deadline: not set

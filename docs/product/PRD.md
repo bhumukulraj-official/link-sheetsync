@@ -1,6 +1,6 @@
 # Product requirements — SheetSync
 
-Status: approved for build. Budget envelope: ₹4,500.
+Status: approved for build. Budget envelope: ₹25,500.
 
 ## Business problem
 Ops team copy-pastes orders to sheets. The original business claims are supplied assumptions, not independently validated market statistics.
