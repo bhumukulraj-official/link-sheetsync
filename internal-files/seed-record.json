@@ -1,0 +1,129 @@
+{
+  "repoName": "link-sheetsync",
+  "lane": "link",
+  "productName": "SheetSync",
+  "displayTitle": "SheetSync - Shopify to Sheets Realtime",
+  "sourceFolder": "nestlancer-documentation/projects/29-sheetsync",
+  "stage": "planning",
+  "seedStatus": "not_seeded",
+  "notes": [
+    "Copied from the planning pack. No quote has been issued, no payment has been received, and no delivery has been accepted.",
+    "Request budget on the studio API is paise. Quote line items are rupees. Payment amounts are paise.",
+    "Assign a real Nestlancer client account before writing seed JSON. Do not mark this project completed in seed until handover evidence exists."
+  ],
+  "request": {
+    "title": "SheetSync - Shopify to Sheets Realtime",
+    "description": "Ops team copy-pastes orders to sheets. The original business claims are supplied assumptions, not independently validated market statistics.",
+    "buildConcept": "Every new Shopify order auto-pushed to Google Sheets + Telegram alert.",
+    "intendedBuyer": "Shopify Store Owner",
+    "clientAccount": null,
+    "category": "ecommerce",
+    "currency": "INR",
+    "budget": {
+      "proposedRupees": 4500,
+      "proposedPaise": 450000,
+      "minPaise": 450000,
+      "maxPaise": 450000,
+      "flexible": false
+    },
+    "requirements": [
+      "F1: Receive signed new-order Shopify webhook.",
+      "F2: Map agreed order fields into one Google Sheet.",
+      "F3: Send one Telegram notification.",
+      "F4: Retry transient failures with event deduplication."
+    ],
+    "timeline": null
+  },
+  "quote": {
+    "status": "not_issued",
+    "currency": "INR",
+    "taxPercentage": null,
+    "taxNote": "Tax treatment is unconfirmed. Hosting, domains, messaging, API fees and payment transaction fees are excluded and paid by the client.",
+    "totalRupees": 4500,
+    "totalPaise": 450000,
+    "pilotLabel": "micro-tool pilot",
+    "lineItems": [
+      {
+        "description": "Brief, prototype and provider feasibility",
+        "quantity": 1,
+        "unitPriceRupees": 900,
+        "unitPricePaise": 90000
+      },
+      {
+        "description": "Implement the approved pilot workflow",
+        "quantity": 1,
+        "unitPriceRupees": 2475,
+        "unitPricePaise": 247500
+      },
+      {
+        "description": "Acceptance tests and defect corrections",
+        "quantity": 1,
+        "unitPriceRupees": 675,
+        "unitPricePaise": 67500
+      },
+      {
+        "description": "Deployment instructions and handover",
+        "quantity": 1,
+        "unitPriceRupees": 450,
+        "unitPricePaise": 45000
+      }
+    ],
+    "schedule": {
+      "label": "50/50",
+      "advance": {
+        "when": "accepted quote/agreement",
+        "rupees": 2250,
+        "paise": 225000
+      },
+      "final": {
+        "when": "agreed final review gate",
+        "rupees": 2250,
+        "paise": 225000
+      }
+    },
+    "revisionsIncluded": null,
+    "requiresContract": null,
+    "validUntil": null,
+    "excludedScope": "Dashboard, bidirectional sync, historic migration, multiple stores. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification."
+  },
+  "delivery": {
+    "status": "not_started",
+    "truthfulDescription": "proposed SheetSync pilot for Shopify Store Owner",
+    "gates": [
+      {
+        "id": "M1",
+        "name": "M1 — scope feasibility",
+        "evidence": "F1 inputs, sample data, access/permissions and provider sandbox success",
+        "clientApproval": "Owner approves bounded scope and baseline fixtures",
+        "status": "pending"
+      },
+      {
+        "id": "M2",
+        "name": "M2 — reviewable pilot",
+        "evidence": "Demonstrate F1–F4 and failure handling on staging",
+        "clientApproval": "Owner reviews artifacts and requests in-scope corrections",
+        "status": "pending"
+      },
+      {
+        "id": "M3",
+        "name": "M3 — handover",
+        "evidence": "Acceptance tests, repository/export, deployment instructions and restore evidence",
+        "clientApproval": "Named signatory records final acceptance",
+        "status": "pending"
+      }
+    ],
+    "goNoGo": [
+      "Minimize buyer PII sent to Telegram.",
+      "Honor provider rate limits.",
+      "Order event IDs prevent duplicate rows."
+    ],
+    "repositoryUrl": null,
+    "deploymentUrl": null,
+    "acceptance": {
+      "signatory": null,
+      "date": null
+    },
+    "paymentsReceived": [],
+    "finalDelivery": null
+  }
+}
