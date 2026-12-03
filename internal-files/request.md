@@ -17,10 +17,10 @@ Ops team copy-pastes orders to sheets. The original business claims are supplied
 Every new Shopify order auto-pushed to Google Sheets + Telegram alert.
 
 ## Requirements
-- **F1:** Receive signed new-order Shopify webhook.
-- **F2:** Map agreed order fields into one Google Sheet.
-- **F3:** Send one Telegram notification.
-- **F4:** Retry transient failures with event deduplication.
+- **F1:** Signed new-order Shopify webhook for one approved store/topic, persisted before acknowledgment.
+- **F2:** Mapping of agreed order fields into one Google Sheet with mapping version and unique event/row key.
+- **F3:** Event deduplication and bounded retry of transient failures, with permanent failures visible for operator review.
+- **F4:** Operator-visible run/error log and CSV/JSON export with event ID, status, attempts, sheet row reference, timestamps and sanitized errors.
 
 ## Budget the request would carry
 - Proposed: ₹25,500
