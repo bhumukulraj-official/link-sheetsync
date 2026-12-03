@@ -25,11 +25,18 @@ Quote line items on the studio API use rupees.
 - Payments are separate from the M1–M3 delivery gates.
 
 ## Left out of this price
-Dashboard, bidirectional sync, historic migration, multiple stores. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification.
+Telegram notification, dashboard, bidirectional sync, historic migration and multiple stores. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification.
 
 ## Still open before a quote is sent
-- Tax inclusive or exclusive
-- Revisions included
-- Whether a contract signature is required
-- Quote valid-until date
-- Warranty, support, cancellation and IP terms
+
+| Item | Owner | Status | Due gate / build impact |
+|---|---|---|---|
+| SS-01 Shopify app/store/scopes/HMAC/webhook version | Client owner + provider | Open — blocker | M1; blocks intake |
+| SS-02 Google Sheet ownership/ID/range/columns/mapping version | Client owner | Open — blocker | M1; blocks sheet write |
+| SS-03 buyer-PII minimization/retention/excluded fields | Client owner | Open — blocker | M1/M2; blocks privacy acceptance |
+| SS-04 dedup key/row key/replay behavior | Studio lead + Client owner | Open — blocker | M1; blocks dedup/retry |
+| SS-05 retry classification/backoff/max attempts/rate limits/manual owner | Studio lead + Client owner | Open — blocker | M1; blocks retry |
+| SS-06 run-log fields/export format/access | Client owner | Open — blocker | M2; blocks export |
+| SS-08 acceptance signatory and order/sheet fixtures | Client owner | Open — blocker | M2/M3; blocks acceptance |
+| SS-07 Telegram replaced by run/error log + export at ₹25,500; Telegram is later | Studio lead + Client owner | Resolved for this pilot | Written in PRD/SCOPE/architecture |
+| SS-09 tax inclusive/exclusive, revisions, contract signature, quote validity, warranty, support, cancellation and IP | Studio lead + Client owner | Open — commercial gate | Blocks quote/contract |

@@ -1,37 +1,51 @@
 # Deployment, integrations and operations — SheetSync
 
-Status: approved instructions, not a record of an existing deployment. Runtime: Node.js integration worker with a small configuration file (no dashboard). Repository, build commands, provider account IDs and production URLs will be filled from the actual implementation; none are fabricated.
+Status: **proposed runbook, not a record of an existing deployment**. No source repository, host, Shopify app, Google Sheet, database or production URL exists yet. Runtime: one Node.js integration worker with operator-only configuration and a small run/error log/export surface, plus an event/metadata store. Exact commands and variable names below are proposed and must be pinned to the implementation at M1.
 
 ## Client-owned prerequisites
-Confirm domain/hosting owner, least-privileged database/storage accounts, budget cap, billing owner, integration permissions, test contact/data and one escalation contact. Suggested services in the idea list: `Node.js (Webhooks), Google Sheets API, Telegram Bot`. These are not evidence that credentials, credits or production access already exist.
+
+- One supported Node.js host/VM with HTTPS and raw-body webhook support, one event/metadata database and private run-log export storage if used.
+- One client-owned Shopify app/store with approved scopes, HMAC secret and new-order webhook version (SS-01). One client-owned Google Sheet with approved ownership, sheet ID/range, columns and mapping version (SS-02).
+- Client owner supplies buyer-PII minimization/retention/excluded fields (SS-03), deduplication key/row key/replay behavior (SS-04), retry classification/backoff/max attempts/rate limits/manual retry owner (SS-05), run-log fields/export format/access (SS-06), representative order/sheet fixtures and acceptance signatory.
+- The client pays Shopify, Google, hosting and other provider fees directly. No Telegram account or dashboard is required.
 
 ## Provider-specific readiness
-- Minimize buyer PII sent to Telegram.
-- Honor provider rate limits.
-- Order event IDs prevent duplicate rows.
 
-Use provider sandboxes until account review is complete. Write down approved scopes, callback/webhook URL, secret rotation procedure, rate/usage limits, account recovery owner and recurring fee in the actual handover. A provider failure must not be converted into fake successful output. If unsupported, agree a manual/import fallback and revised scope.
+Close SS-01 to SS-06 before activation. Verify `../architecture/INTEGRATION_CONTRACT_SHOPIFY.md` and `../architecture/INTEGRATION_CONTRACT_GOOGLE_SHEETS.md` in test mode: HMAC/raw payload, event persistence before acknowledgement, duplicate event, Sheets permission/append, row reference and retry. A Sheets failure must leave a visible retryable run and no false `written` status.
 
 ## Environment separation
-Separate development, staging and production credentials and databases. Minimum configuration categories (exact variable names are implementation-defined): app origin, database connection, auth/session secret if web app, private object storage where used, provider credentials/webhook secret, job schedule and usage cap. Never commit real secrets, customer files or live tokens. Provide a redacted .env.example in the eventual source handover.
 
-## Deployment sequence
-1. Pin supported dependencies/lockfile and test on the selected runtime. Use the simplest hosting arrangement that supports the actual worker duration, cron, WebSockets and storage needs; serverless is not automatically suitable for long AI/voice/backup jobs.
-2. Provision scoped database/storage, restrict network access, configure HTTPS/domain and secret management. Back up before migrations; run forward-compatible migrations using a controlled account.
-3. Deploy staging, run F1–F4 smoke and failure tests, and verify provider sandbox callbacks. Confirm raw-body handling for signed callbacks when required.
-4. Configure job scheduling/retries, alert recipient, retention and spending limits. Client explicitly approves third-party charges before activation.
-5. Deploy production only after approval. Run authorized smoke check and capture version, migration and result. Keep a previous working release for rollback; schema rollback may require a forward fix or restore, not a blind downgrade.
+Use separate synthetic development, staging and production stores, spreadsheets, databases and export prefixes. Proposed configuration names (final names are implementation-defined and must appear in a redacted `.env.example`):
 
-## Backups and recovery
-Daily encrypted DB/configuration backup for persistent data; private object retention/versioning where files are used. Confirm retention and restore ownership before launch; proposed baseline is seven daily copies, not an agreed SLA. Restore at least one isolated sample before acceptance and after material schema changes. Recovery targets and acceptable data loss require client agreement. Never test restore over production first.
+- `APP_ORIGIN`, `OPERATOR_AUTH_SECRET`, `DATABASE_URL` — operator surface origin, operator authentication and event/metadata store.
+- `SHOPIFY_SHOP_DOMAIN`, `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_SCOPES`, `SHOPIFY_WEBHOOK_SECRET`, `SHOPIFY_WEBHOOK_VERSION` — approved store/webhook.
+- `GOOGLE_SHEET_ID`, `GOOGLE_SHEET_RANGE`, `GOOGLE_CREDENTIALS_FILE`, `SHEET_MAPPING_VERSION` — approved sheet/mapping.
+- `EVENT_DEDUP_KEY`, `SHEET_ROW_KEY`, `RETRY_MAX_ATTEMPTS`, `RETRY_BACKOFF_SECONDS`, `SHEETS_RATE_LIMIT` — idempotency/retry controls.
+- `RUN_LOG_FIELDS`, `RUN_LOG_EXPORT_FORMAT`, `EXPORT_STORAGE_DIR` or `EXPORT_BUCKET`, `BUYER_PII_FIELDS`, `EVENT_RETENTION_DAYS`, `BACKUP_RETENTION_DAYS`, `LOG_LEVEL` — private run log, retention and sanitized logging.
+
+Never commit Shopify/Google credentials, buyer order data, sheet contents or operator secrets. Use synthetic orders/sheets until production PII/retention is approved.
+
+## Proposed commands and deployment sequence
+
+1. Pin Node.js and dependencies in the lockfile. Install with `npm ci`, run checks with `npm test` and build with `npm run build`.
+2. Provision the event/metadata store and private export storage. Back up before migration, then apply the controlled migration (proposed `npm run db:migrate`). Restrict network, database and storage access.
+3. Deploy the staging worker with proposed `npm run start:worker` and the operator surface with `npm run start:operator` behind HTTPS. Configure the Shopify test webhook with raw-body HMAC verification. Run F1–F4 smoke and failure cases: invalid HMAC, duplicate event, Sheets denial/schema/rate limit and failed export.
+4. Verify one synthetic order from signed webhook → persisted event → mapped sheet row → run log/export. Replay the event and confirm no duplicate row; retry a transient Sheets failure with the same event/row key and confirm one row and correct attempts/evidence.
+5. Deploy production only after client approval. Record version, migration, mapping/retry versions and smoke result. Keep the previous release for rollback; schema rollback may require a forward fix or restore.
+
+## Backups, retention and recovery ownership
+
+The client owner/technical contact owns event-store/run-log backups, Shopify/Google credential recovery and buyer-PII retention. Proposed baseline until SS-03/SS-08 close: daily encrypted event-store and private-export backups with seven daily copies, stored separately from production credentials. Restore at least one isolated sample before M3 and after material schema changes. Event/order/sheet/run-log/export retention and deletion require written agreement. Recovery point/time and acceptable data loss are not sold as an SLA.
 
 ## Monitoring and cost control
-Observe application failures, failed/old jobs, provider error/rate-limit count, latency, storage growth and service usage/spend; alert through one client-approved channel without personal payloads or secrets. Worker tools report last successful run. Set bounded retries with exponential backoff and stop after repeated permanent failures for operator review. Pause expensive features at the approved budget cap.
+
+Observe HMAC failures, old/unwritten events, Sheets permission/rate errors, retry exhaustion, export failures, event-store health and backup age. Alert through one client-approved channel without buyer order payloads or secrets. Track Shopify/Google/hosting usage against the approved cap and pause writes on repeated permanent failure or permission loss.
 
 ## Minimal incident runbook
-- Provider outage/expired token: pause external writes, preserve queued work, notify owner, rotate/re-authorize and replay idempotently after recovery.
-- Incorrect generated/calculated output: disable publication, retain version/audit evidence, obtain human correction and identify affected records.
-- Data exposure: revoke affected access/keys, stop public shares, preserve sanitized evidence and notify the responsible client contact; follow client-approved legal response process.
-- Bad deploy/data issue: stop jobs, compare version/migration, roll application back only if schema-compatible; otherwise forward fix or isolated restore with approval.
 
-Support contact, production URLs, actual commands, health path, observability destination and recovery test results are required at handover and currently **not supplied**.
+- **Shopify/Sheets outage or expired credential:** pause writes, preserve persisted events, rotate/re-authorize and replay idempotently; verify no duplicate sheet rows.
+- **Incorrect mapping/row:** pause writes, preserve mapping/version/event evidence, obtain owner correction and reconcile affected rows before resuming.
+- **Buyer-PII exposure:** revoke affected sessions/exports/credentials, stop public sharing, preserve sanitized evidence and notify the owner under the approved response process.
+- **Bad deploy/migration:** stop worker/writes, compare version/migration, roll back only if schema-compatible; otherwise forward-fix or restore with approval.
+
+Support contact, production host, actual commands, health path, observability destination and recovery test results are required at handover and currently **not supplied**.

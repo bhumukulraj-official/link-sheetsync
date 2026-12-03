@@ -1,40 +1,50 @@
 # Architecture — SheetSync
 
-Status: approved minimal design. No source code, migrations or runtime behavior is claimed to exist.
+Status: proposed minimal design for the ₹25,500 bounded pilot. No source code, migrations or runtime behavior is claimed to exist. Explicit decisions are in `ADR.md`.
 
 ## Deployment shape and modules
-**Node.js integration worker with a small configuration file (no dashboard).** Prefer one deployable business backend to keep the ₹25,500 envelope realistic. The list originally suggests: `Node.js (Webhooks), Google Sheets API, Telegram Bot`. Select maintained supported versions during implementation; do not freeze Next.js 14 or particular AI model names merely because the idea list mentions them.
 
-Modules: identity/configuration → order, sheetrow, alert → provider adapters → audit/error handling. UI requests pass through server-side validation and domain permissions before database writes or provider calls. For a worker-only tool, configuration uses an operator-only file/environment, not unnecessary registration screens.
+**One Node.js integration worker with operator-only configuration and a small run/error log/export surface.** Modules: operator configuration → Shopify HMAC webhook intake → event persistence/deduplication → field mapping → Google Sheets writer → bounded retry/attempt history → run log/CSV/JSON export → audit/error handling. No dashboard or Telegram adapter is built.
 
-Data flow: authorized input → validation/limits → persist minimal record → apply domain logic → human review where required → authorized external action/export → persisted outcome. Slow external operations use a bounded job table/worker where necessary. Start with cron or Postgres-backed job records; add Redis/BullMQ only if workflow concurrency/retry demands justify the extra service (the workflow-builder idea may warrant it after measurement).
+Data flow: raw Shopify webhook → HMAC/shop/topic validation → persisted event → deduplicated mapping → Sheets append/update with unique row key → attempt/run record → operator export. The event is persisted before acknowledgment. Retries use the same event/row key and bounded backoff; a provider failure leaves visible state and never a false written status.
 
-## Conceptual data model
-- `Event(providerId,payloadHash,status)`
-- `SheetRow(eventId,rowNumber)`
-- `Delivery(eventId,target,attempts,status)`
-- Add stable IDs, created/updated timestamps and owner/business scope to persisted entities; keep personal fields only when required.
-- Job/Event when asynchronous: id, sourceEventId (unique per provider), entityId, state, attempts, nextAttemptAt and sanitized lastError. Replaying the same event must not duplicate an external effect.
-- AuditEntry: actor, action, resource, timestamp, outcome; redact tokens and sensitive bodies.
+## Conceptual data model and access
 
-Storage proposal: **PostgreSQL for business records and job/event state**. Objects are private by default and referenced by key; downloads require authorized expiring links. DB foreign keys and indexes are to be implemented after entity/volume approval, not presumed present. Enforce relationship ownership and unique provider IDs. Store financial values as integer paise with currency; choose exact decimal arithmetic for rates/quantities, and define rounding before invoice/royalty/calorie-independent calculations.
+- `Event(id,businessId,shop,providerEventId,payloadHash,topic,status,receivedAt)` — Operator read; Worker create/update. Unique shop + provider event ID.
+- `SheetRow(id,eventId,mappingVersion,sheetId,rowKey,rowNumber,status,writtenAt)` — Operator read; Worker create/update. Unique sheet + row key prevents duplicates.
+- `DeliveryAttempt(id,eventId,attempt,errorClass,sanitizedError,nextAttemptAt,createdAt)` — Operator read; Worker create. Bounded attempts.
+- `RunLog(id,eventId,status,attemptCount,sheetRowRef,startedAt,finishedAt,sanitizedError)` — Operator read/export; Worker create/update.
+- `ExportBatch(id,businessId,filters,format,status,rowCount,checksum,createdBy)` — Operator read/create; Worker render/update.
+- `AuditEntry(actor,action,resource,timestamp,outcome)` — Operator read; service append. Redact tokens and buyer PII.
+
+All entities carry stable IDs, business scope and created/updated timestamps. Foreign keys prevent cross-store/event/row relationships. Provider event/order IDs and sheet row keys are unique. Exact indexes, mapping version and retention are implemented after SS-01 to SS-06 close.
 
 ## State flow and invariants
-`received → signature_verified → persisted → written → notified_or_retry`
 
-Reject actions that do not apply to the current state; use a version/transaction guard on competing mutations. A failed provider action preserves retryable state and visible failure evidence. Finished/approved financial or contractual outputs are versioned rather than silently overwritten. No public publication or irreversible write is triggered merely by displaying a preview.
+`received → signature_verified → persisted → written → logged_or_retry`
+
+- Valid HMAC/shop/topic: `received → signature_verified`; invalid signature is rejected with no sheet write.
+- Persist before acknowledging: `signature_verified → persisted`; duplicate provider event IDs return the existing event without a second row.
+- Successful Sheets write: `persisted → written`; transient failure moves to retry with the same event/row key; permanent failure is visible for operator review.
+- Run/export record: `written → logged_or_retry`; failed export leaves the run `written` and the export retryable.
+- Manual retry of a failed write uses the same event ID and cannot duplicate the sheet row. Telegram is not called.
+
+Reject actions that do not apply to the current state and use version/transaction guards on competing mutations. Replaying a provider event or retry must not duplicate a sheet row. A failed provider action preserves retryable state and visible evidence.
 
 ## Security and privacy model
-- Default single-business scope. Every resource query checks ownership/membership; role checking alone is insufficient. Explicitly public pages expose only publishable fields.
-- Operator authentication: use one maintained auth mechanism with secure sessions/CSRF protection as applicable. If worker-only, restrict OS/service account and configuration access instead. No phone OTP requirement without a real user need.
-- Store secrets on the server/environment; encrypt long-lived provider tokens and rotate on handover. HTTPS; never ship a service key to browser JavaScript.
-- Validate file type/size and identifiers; sanitize rendered rich text; parameterize DB access; rate-limit public entry points; avoid private-network URL fetching and revalidate redirects/DNS for any URL ingestion.
-- Validate provider webhook signature over the required raw payload; reject stale/replayed events when supported; persist before acknowledging when reliable processing requires it.
-- Use test data before production. Agree retention/deletion, access logs, backup retention and third-party processing consent with the client. Do not put original client screenshots/data in public portfolios.
+
+- Single-store scope. Every event, row, run and export query checks store ownership; there are no public routes.
+- Run the worker under a restricted service account with operator-only configuration. Verify Shopify HMAC over the required raw payload and reject stale/replayed events when supported.
+- Restrict the Google credential to the one approved sheet with minimum scopes. Store secrets server-side and rotate at handover; worker cannot change configuration.
+- Minimize buyer PII in the sheet, run log and export; validate payload size, shop/topic, mapping fields and export filters. Escape spreadsheet formula prefixes.
+- Record audit entries for configuration, write, retry, export and denied attempts; redact tokens and buyer PII from logs/errors.
+- Use Shopify development stores and synthetic orders until production approval. Agree retention/backup and provider terms before live orders.
 
 ## Product-specific safety / design decisions
-- Minimize buyer PII sent to Telegram.
-- Honor provider rate limits.
-- Order event IDs prevent duplicate rows.
 
-These are proposed guardrails, not signed ADRs. Full OpenAPI, database DDL, exhaustive state diagrams and vendor-specific code contracts are intentionally deferred until approved scope/provider access.
+- Shopify HMAC is verified over the raw payload; unsigned/cross-store events are rejected.
+- Provider event/order IDs and sheet row keys prevent duplicate rows, including after retry.
+- Buyer PII is minimized; provider rate limits are honored.
+- Telegram is not called; it is a later-phase decision.
+
+These decisions are recorded with Status, Context, Decision and Consequences in `ADR.md`.

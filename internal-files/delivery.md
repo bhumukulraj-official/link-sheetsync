@@ -9,12 +9,13 @@ Current description: proposed SheetSync pilot for Shopify Store Owner
 |---|---|---|---|
 | M1 — scope feasibility | F1 inputs, sample data, access/permissions and provider sandbox success | Owner approves bounded scope and baseline fixtures | pending |
 | M2 — reviewable pilot | Demonstrate F1–F4 and failure handling on staging | Owner reviews artifacts and requests in-scope corrections | pending |
-| M3 — handover | Acceptance tests, repository/export, deployment instructions and restore evidence | Named signatory records final acceptance | pending |
+| M3 — handover | Acceptance tests, repository/export, deployment instructions, order/sheet/run-log and restore evidence | Named signatory records final acceptance | pending |
 
 ## Go / no-go
-- Minimize buyer PII sent to Telegram.
-- Honor provider rate limits.
-- Order event IDs prevent duplicate rows.
+- Shopify HMAC is verified over the raw payload; unsigned/cross-store events are rejected.
+- Provider event/order IDs and the sheet row key prevent duplicate rows, including after retry.
+- Buyer PII is minimized in the sheet, run log and export. Provider rate limits are honored.
+- Telegram is not called; it requires a later written change request and PII review.
 
 ## Fill in after completion
 - Repository URL:
